@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Isometric Character Game</title>
+  <style>
+    /* === FONT IMPORT === */
+    @font-face {
+      font-family: 'BoldPixels';
+      src: url('assets/fonts/BoldPixels1.4.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+    }
+
+    * {
+      margin:0; 
+      padding:0; 
+      box-sizing:border-box; 
+    }
+
+    body {
+      font-family: 'BoldPixels', sans-serif;
+      background: url('assets/sky.png');
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #mainMenu {
+      position: fixed; top:0; left:0; width:100%; height:100%;
+      background: url('assets/sky.png');
+      display:flex; flex-direction:column; justify-content:center; align-items:center;
+      z-index:1000; transition:opacity 0.5s;
+    }
+
+    #mainMenu h1 {
+      color:white; 
+      font-size:4em; 
+      margin-bottom:20px;
+      text-shadow:0 0 20px rgba(255,255,255,0.5);
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%,100% { transform:translateY(0); }
+      50% { transform:translateY(-10px); }
+    }
+
+    .menuButton {
+      background: rgba(255,255,255,0.2);
+      border:2px solid white; 
+      color:white; 
+      padding:15px 40px;
+      font-size:1.2em; 
+      margin:10px; 
+      cursor:pointer; 
+      transition:all 0.3s;
+      border-radius:50px; 
+      backdrop-filter: blur(10px);
+      font-family: 'BoldPixels', sans-serif;
+    }
+
+    .menuButton:hover {
+      background:rgba(255,255,255,0.3); 
+      transform:scale(1.05); 
+      box-shadow:0 5px 20px rgba(255,255,255,0.3);
+    }
+
+    #gameContainer { 
+      display:none; 
+      width:100%; 
+      height:100vh; 
+      position:relative; 
+    }
+    
+    #gameCanvas { 
+      position:absolute; 
+      top:0; 
+      left:0; 
+      cursor:grab; 
+    }
+    
+    #gameCanvas:active { 
+      cursor:grabbing; 
+    }
+
+    #controlsInfo {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      padding: 15px;
+      border-radius: 10px;
+      backdrop-filter: blur(10px);
+      font-family: 'BoldPixels', sans-serif;
+      z-index: 100;
+    }
+
+    #controlsInfo h3 {
+      margin-bottom: 10px;
+    }
+
+    #controlsInfo p {
+      margin: 5px 0;
+      font-size: 0.9em;
+    }
+
+    #playerInfo {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      padding: 15px;
+      border-radius: 10px;
+      backdrop-filter: blur(10px);
+      font-family: 'BoldPixels', sans-serif;
+      z-index: 100;
+    }
+
+    #playerInfo p {
+      margin: 5px 0;
+    }
+
+    /* === CHAT INPUT === */
+    #chatInput {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.8);
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 25px;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      backdrop-filter: blur(10px);
+      z-index: 200;
+      transition: all 0.3s;
+    }
+
+    #chatInput.hidden {
+      transform: translateX(-50%) translateY(100px);
+      opacity: 0;
+    }
+
+    #chatInput input {
+      background: none;
+      border: none;
+      color: white;
+      font-family: 'BoldPixels', sans-serif;
+      font-size: 1em;
+      outline: none;
+      width: 300px;
+      margin-right: 10px;
+    }
+
+    #chatInput input::placeholder {
+      color: rgba(255,255,255,0.5);
+    }
+
+    #chatInput button {
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.4);
+      color: white;
+      padding: 5px 15px;
+      border-radius: 15px;
+      cursor: pointer;
+      font-family: 'BoldPixels', sans-serif;
+      transition: all 0.3s;
+    }
+
+    #chatInput button:hover {
+      background: rgba(255,255,255,0.3);
+    }
+
+    #chatHelp {
+      position: fixed;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: white;
+      font-size: 0.9em;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+      z-index: 150;
+    }
+
+    @keyframes chatBubblePop {
+      0% { transform: scale(0) translateY(0); opacity: 0; }
+      50% { transform: scale(1.1) translateY(-5px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    @keyframes chatBubbleFade {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-10px); }
+    }
+  </style>
+</head>
+<body>
+  <div id="mainMenu">
+    <h1>🎮 Isometric World</h1>
+    <button class="menuButton" onclick="startGame()">Start Game</button>
+    <button class="menuButton" onclick="showControls()">Controls</button>
+  </div>
+
+  <div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="controlsInfo">
+      <h3>Controls</h3>
+      <p>⬆️ W / Arrow Up - Move Up</p>
+      <p>⬇️ S / Arrow Down - Move Down</p>
+      <p>⬅️ A / Arrow Left - Move Left</p>
+      <p>➡️ D / Arrow Right - Move Right</p>
+      <p>🖱️ Right Click - Pan Camera</p>
+      <p>📍 Scroll - Zoom</p>
+      <p>💬 Enter - Open Chat</p>
+      <p>❌ Esc - Close Chat</p>
+    </div>
+
+    <div id="playerInfo">
+      <h3>Player</h3>
+      <p>Position: <span id="playerPos">X: 25, Y: 25</span></p>
+      <p>Speed: <span id="playerSpeed">Normal</span></p>
+      <p>State: <span id="playerState">Idle</span></p>
+    </div>
+
+    <div id="chatHelp">Press Enter to chat</div>
+    
+    <div id="chatInput" class="hidden">
+      <input type="text" id="messageInput" placeholder="Type a message..." maxlength="50">
+      <button onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // === GAME STATE ===
+    let gameState = {
+      gridWidth: 50,
+      gridHeight: 50,
+      tileSize: 64,
+      cameraX: 0,
+      cameraY: -500,
+      zoom: 1,
+      isDragging: false,
+      lastMouseX: 0,
+      lastMouseY: 0,
+      player: {
+        x: 25,
+        y: 25,
+        speed: 0.1,
+        isMoving: false,
+        direction: 'down',
+        moveProgress: 0,
+        targetX: 25,
+        targetY: 25,
+        animationFrame: 0,
+        animationTimer: 0,
+        chatMessage: '',
+        chatTimer: 0,
+        chatOpacity: 1
+      },
+      keys: {
+        w: false,
+        a: false,
+        s: false,
+        d: false,
+        ArrowUp: false,
+        ArrowDown: false,
+        ArrowLeft: false,
+        ArrowRight: false
+      },
+      chatOpen: false,
+      deltaTime: 0,
+      lastTime: 0
+    };
+
+    // === SPRITES ===
+    const images = {};
+    const spriteList = [
+      "grass","house","shop","office","road","roadrotated","roadrotation3","roadrotation4",
+      "tree","money","population","menu","vertmenurectangle","happy","meh","bad","sky",
+      "menurectangle","residential","commercial","industrial","service","nature","misc",
+      "mall","factory","powerplant","hospital","school","police","park","landmark",
+      "idle", "run" // Character sprites
+    ];
+
+    function loadSprites() {
+      let loaded = 0;
+      return new Promise(resolve => {
+        spriteList.forEach(name => {
+          const img = new Image();
+          img.src = `assets/${name}.png`;
+          img.onload = () => {
+            loaded++;
+            if (loaded === spriteList.length) resolve();
+          };
+          img.onerror = () => {
+            // If sprite doesn't exist, create placeholder
+            console.warn(`Sprite not found: ${name}.png`);
+            loaded++;
+            if (loaded === spriteList.length) resolve();
+          };
+          images[name] = img;
+        });
+      });
+    }
+
+    // === INIT GAME ===
+    function initGame() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      // Center camera on player
+      const playerIso = toIsometric(gameState.player.x, gameState.player.y);
+      gameState.cameraX = -playerIso.x;
+      gameState.cameraY = -playerIso.y;
+
+      // Mouse events for camera panning
+      canvas.addEventListener("mousedown", handleMouseDown);
+      canvas.addEventListener("mousemove", handleMouseMove);
+      canvas.addEventListener("mouseup", handleMouseUp);
+      canvas.addEventListener("wheel", handleWheel);
+      canvas.addEventListener("contextmenu", e => e.preventDefault());
+      
+      // Keyboard events for player movement and chat
+      document.addEventListener("keydown", handleKeyDown);
+      document.addEventListener("keyup", handleKeyUp);
+
+      window.addEventListener("resize", () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      });
+
+      gameState.lastTime = performance.now();
+      gameLoop();
+    }
+
+    // === KEYBOARD HANDLERS ===
+    function handleKeyDown(e) {
+      // Handle chat toggle
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        toggleChat();
+        return;
+      }
+      
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeChat();
+        return;
+      }
+
+      // Don't process movement keys if chat is open
+      if (gameState.chatOpen) return;
+
+      if (gameState.keys.hasOwnProperty(e.key)) {
+        gameState.keys[e.key] = true;
+        e.preventDefault();
+      }
+    }
+
+    function handleKeyUp(e) {
+      if (gameState.keys.hasOwnProperty(e.key)) {
+        gameState.keys[e.key] = false;
+        e.preventDefault();
+      }
+    }
+
+    // === CHAT SYSTEM ===
+    function toggleChat() {
+      gameState.chatOpen = !gameState.chatOpen;
+      const chatInput = document.getElementById('chatInput');
+      const messageInput = document.getElementById('messageInput');
+      const chatHelp = document.getElementById('chatHelp');
+      
+      if (gameState.chatOpen) {
+        chatInput.classList.remove('hidden');
+        messageInput.focus();
+        chatHelp.style.display = 'none';
+      } else {
+        chatInput.classList.add('hidden');
+        messageInput.value = '';
+        chatHelp.style.display = 'block';
+      }
+    }
+
+    function closeChat() {
+      gameState.chatOpen = false;
+      const chatInput = document.getElementById('chatInput');
+      const chatHelp = document.getElementById('chatHelp');
+      chatInput.classList.add('hidden');
+      document.getElementById('messageInput').value = '';
+      chatHelp.style.display = 'block';
+    }
+
+    function sendMessage() {
+      const messageInput = document.getElementById('messageInput');
+      const message = messageInput.value.trim();
+      
+      if (message) {
+        gameState.player.chatMessage = message;
+        gameState.player.chatTimer = 3000; // Show for 3 seconds
+        gameState.player.chatOpacity = 1;
+        messageInput.value = '';
+        closeChat();
+      }
+    }
+
+    // Add Enter key support for sending messages
+    document.addEventListener('DOMContentLoaded', () => {
+      const messageInput = document.getElementById('messageInput');
+      if (messageInput) {
+        messageInput.addEventListener('keypress', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            sendMessage();
+          }
+        });
+      }
+    });
+
+    // === PLAYER MOVEMENT ===
+    function updatePlayer() {
+      let dx = 0;
+      let dy = 0;
+
+      // Don't move if chat is open
+      if (gameState.chatOpen) {
+        gameState.player.isMoving = false;
+        return;
+      }
+
+      // Calculate movement direction
+      if (gameState.keys.w || gameState.keys.ArrowUp) dy = -1;
+      if (gameState.keys.s || gameState.keys.ArrowDown) dy = 1;
+      if (gameState.keys.a || gameState.keys.ArrowLeft) dx = -1;
+      if (gameState.keys.d || gameState.keys.ArrowRight) dx = 1;
+
+      // Update player position with smooth movement
+      if (dx !== 0 || dy !== 0) {
+        // Normalize diagonal movement
+        if (dx !== 0 && dy !== 0) {
+          dx *= 0.707;
+          dy *= 0.707;
+        }
+
+        gameState.player.x += dx * gameState.player.speed;
+        gameState.player.y += dy * gameState.player.speed;
+
+        // Keep player within bounds
+        gameState.player.x = Math.max(0, Math.min(gameState.gridWidth - 1, gameState.player.x));
+        gameState.player.y = Math.max(0, Math.min(gameState.gridHeight - 1, gameState.player.y));
+
+        gameState.player.isMoving = true;
+
+        // Update direction
+        if (Math.abs(dx) > Math.abs(dy)) {
+          gameState.player.direction = dx > 0 ? 'right' : 'left';
+        } else if (dy !== 0) {
+          gameState.player.direction = dy > 0 ? 'down' : 'up';
+        }
+
+        // Update animation
+        gameState.player.animationTimer += gameState.deltaTime;
+        if (gameState.player.animationTimer > 100) {
+          gameState.player.animationTimer = 0;
+          gameState.player.animationFrame = (gameState.player.animationFrame + 1) % 4;
+        }
+      } else {
+        gameState.player.isMoving = false;
+        gameState.player.animationFrame = 0;
+      }
+
+      // Update chat bubble timer
+      if (gameState.player.chatTimer > 0) {
+        gameState.player.chatTimer -= gameState.deltaTime;
+        if (gameState.player.chatTimer < 500) {
+          gameState.player.chatOpacity = gameState.player.chatTimer / 500;
+        }
+      }
+
+      // Update UI
+      document.getElementById("playerPos").textContent = 
+        `X: ${Math.floor(gameState.player.x)}, Y: ${Math.floor(gameState.player.y)}`;
+      document.getElementById("playerState").textContent = 
+        gameState.player.isMoving ? "Running" : "Idle";
+    }
+
+    // === ISOMETRIC CONVERSION ===
+    function toIsometric(x, y) {
+      return {
+        x: (x - y) * (gameState.tileSize / 2),
+        y: (x + y) * (gameState.tileSize / 4)
+      };
+    }
+
+    // === DRAWING ===
+    function drawTile(x, y, type) {
+      const iso = toIsometric(x, y);
+      const screenX = iso.x + canvas.width / 2 + gameState.cameraX;
+      const screenY = iso.y + canvas.height / 2 + gameState.cameraY;
+      
+      const sprite = images[type || "grass"];
+      if (sprite && sprite.complete) {
+        ctx.drawImage(sprite, 
+          screenX - gameState.tileSize / 2, 
+          screenY - gameState.tileSize / 2, 
+          gameState.tileSize, 
+          gameState.tileSize);
+      }
+    }
+
+    function drawPlayer() {
+      const iso = toIsometric(gameState.player.x, gameState.player.y);
+      const screenX = iso.x + canvas.width / 2 + gameState.cameraX;
+      const screenY = iso.y + canvas.height / 2 + gameState.cameraY;
+      
+      // Draw shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(screenX, screenY + 5, 15, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Choose sprite based on state
+      const spriteName = gameState.player.isMoving ? 'run' : 'idle';
+      const sprite = images[spriteName];
+      
+      if (sprite && sprite.complete && sprite.width > 0) {
+        // Assuming sprites are sprite sheets with multiple frames
+        const frameWidth = sprite.width / 4; // Assuming 4 frames
+        const frameHeight = sprite.height;
+        const frame = gameState.player.animationFrame;
+        
+        // Draw character sprite
+        ctx.drawImage(
+          sprite,
+          frame * frameWidth, 0, // Source position
+          frameWidth, frameHeight, // Source size
+          screenX - frameWidth/2, screenY - frameHeight + 10, // Destination position
+          frameWidth, frameHeight // Destination size
+        );
+      } else {
+        // Fallback: Draw colored diamond if sprites not loaded
+        ctx.fillStyle = gameState.player.isMoving ? '#ff6b6b' : '#6b9fff';
+        ctx.strokeStyle = gameState.player.isMoving ? '#c92a2a' : '#2a5fc9';
+        ctx.lineWidth = 3;
+        
+        ctx.beginPath();
+        ctx.moveTo(screenX, screenY - 30);
+        ctx.lineTo(screenX + 20, screenY - 15);
+        ctx.lineTo(screenX, screenY);
+        ctx.lineTo(screenX - 20, screenY - 15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Draw chat bubble if active
+      if (gameState.player.chatTimer > 0 && gameState.player.chatMessage) {
+        drawChatBubble(screenX, screenY - 50, gameState.player.chatMessage);
+      }
+    }
+
+    function drawChatBubble(x, y, message) {
+      ctx.save();
+      ctx.globalAlpha = gameState.player.chatOpacity;
+      
+      // Measure text
+      ctx.font = '14px BoldPixels, Arial';
+      const metrics = ctx.measureText(message);
+      const padding = 10;
+      const bubbleWidth = metrics.width + padding * 2;
+      const bubbleHeight = 30;
+      
+      // Draw bubble background
+      ctx.fillStyle = 'white';
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 2;
+      
+      // Bubble body
+      ctx.beginPath();
+      ctx.roundRect(x - bubbleWidth/2, y - bubbleHeight, bubbleWidth, bubbleHeight, 8);
+      ctx.fill();
+      ctx.stroke();
+      
+      // Bubble tail
+      ctx.beginPath();
+      ctx.moveTo(x - 5, y);
+      ctx.lineTo(x + 5, y);
+      ctx.lineTo(x, y + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      
+      // Draw text
+      ctx.fillStyle = '#333';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(message, x, y - bubbleHeight/2);
+      
+      ctx.restore();
+    }
+
+    function drawGrid() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw the base grid (grass)
+      for (let y = 0; y < gameState.gridHeight; y++) {
+        for (let x = 0; x < gameState.gridWidth; x++) {
+          drawTile(x, y, "grass");
+        }
+      }
+
+      // Draw some decorative elements
+      drawTile(20, 20, "tree");
+      drawTile(30, 25, "house");
+      drawTile(15, 30, "tree");
+
+      // Draw player
+      drawPlayer();
+    }
+
+    // === MOUSE HANDLERS ===
+    function handleMouseDown(e) {
+      if (e.button === 2) { // Right click for camera pan
+        gameState.isDragging = true;
+        gameState.lastMouseX = e.clientX;
+        gameState.lastMouseY = e.clientY;
+      }
+    }
+
+    function handleMouseMove(e) {
+      if (gameState.isDragging) {
+        const dx = e.clientX - gameState.lastMouseX;
+        const dy = e.clientY - gameState.lastMouseY;
+        gameState.cameraX += dx;
+        gameState.cameraY += dy;
+      }
+      gameState.lastMouseX = e.clientX;
+      gameState.lastMouseY = e.clientY;
+    }
+
+    function handleMouseUp() {
+      gameState.isDragging = false;
+    }
+
+    function handleWheel(e) {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? 0.9 : 1.1;
+      gameState.tileSize = Math.max(32, Math.min(128, gameState.tileSize * delta));
+    }
+
+    // === GAME LOOP ===
+    function gameLoop(currentTime) {
+      gameState.deltaTime = currentTime - gameState.lastTime;
+      gameState.lastTime = currentTime;
+      
+      updatePlayer();
+      drawGrid();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // === MENU FUNCTIONS ===
+    async function startGame() {
+      await loadSprites();
+      document.getElementById("mainMenu").style.display = "none";
+      document.getElementById("gameContainer").style.display = "block";
+      initGame();
+    }
+
+    function showControls() {
+      alert("Controls:\n\n" +
+        "MOVEMENT:\n" +
+        "• W / Arrow Up - Move Up\n" +
+        "• S / Arrow Down - Move Down\n" +
+        "• A / Arrow Left - Move Left\n" +
+        "• D / Arrow Right - Move Right\n\n" +
+        "CAMERA:\n" +
+        "• Right Click + Drag - Pan camera\n" +
+        "• Scroll - Zoom in/out\n\n" +
+        "CHAT:\n" +
+        "• Enter - Open/Send chat\n" +
+        "• Esc - Close chat\n\n" +
+        "Navigate the isometric world and chat!");
+    }
+  </script>
+</body>
+</html>
